@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ゴミ出しチェッカー</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface2: #21262d;
+    --border: #30363d;
+    --accent: #39d353;
+    --accent2: #58a6ff;
+    --accent3: #f78166;
+    --accent4: #ffa657;
+    --text: #e6edf3;
+    --text-muted: #8b949e;
+    --text-dim: #484f58;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(57, 211, 83, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(57, 211, 83, 0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 40px 20px 80px;
+  }
+  .header {
+    text-align: center;
+    margin-bottom: 48px;
+    animation: fadeDown 0.6s ease;
+  }
+  .header-badge {
+    display: inline-block;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    border: 1px solid rgba(57, 211, 83, 0.3);
+    background: rgba(57, 211, 83, 0.07);
+    padding: 4px 12px;
+    border-radius: 20px;
+    letter-spacing: 2px;
+    margin-bottom: 20px;
+  }
+  h1 {
+    font-size: clamp(28px, 5vw, 42px);
+    font-weight: 700;
+    line-height: 1.2;
+    background: linear-gradient(135deg, var(--text) 0%, var(--accent) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 12px;
+  }
+  .subtitle { color: var(--text-muted); font-size: 14px; font-weight: 300; }
+  .date-display {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    margin-bottom: 40px;
+    animation: fadeDown 0.6s ease 0.1s both;
+  }
+  .date-pill {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 16px;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .date-pill span { color: var(--accent2); font-weight: 700; }
+  .search-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px;
+    margin-bottom: 24px;
+    animation: fadeUp 0.6s ease 0.2s both;
+  }
+  .input-group { margin-bottom: 20px; }
+  label {
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    font-family: 'Space Mono', monospace;
+  }
+  input[type="text"] {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    color: var(--text);
+    font-size: 16px;
+    font-family: 'Noto Sans JP', sans-serif;
+    outline: none;
+    transition: all 0.2s;
+  }
+  input[type="text"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(57, 211, 83, 0.1);
+  }
+  input[type="text"]::placeholder { color: var(--text-dim); }
+  .search-btn {
+    width: 100%;
+    background: var(--accent);
+    color: #0d1117;
+    border: none;
+    border-radius: 10px;
+    padding: 14px;
+    font-size: 15px;
+    font-weight: 700;
+    font-family: 'Noto Sans JP', sans-serif;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .search-btn:hover:not(:disabled) {
+    background: #4be162;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 20px rgba(57, 211, 83, 0.3);
+  }
+  .search-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+  .loading-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 40px 32px;
+    text-align: center;
+    display: none;
+  }
+  .loading-card.visible { display: block; }
+  .spinner {
+    width: 40px;
+    height: 40px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 16px;
+  }
+  .loading-steps {
+    list-style: none;
+    margin-top: 20px;
+    text-align: left;
+    max-width: 300px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .loading-steps li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 0;
+    font-size: 13px;
+    color: var(--text-dim);
+    transition: color 0.3s;
+  }
+  .loading-steps li.active { color: var(--accent); }
+  .loading-steps li.done { color: var(--text-muted); }
+  .step-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--text-dim);
+    flex-shrink: 0;
+    transition: background 0.3s;
+  }
+  .loading-steps li.active .step-dot { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  .loading-steps li.done .step-dot { background: var(--accent2); }
+  .results-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px;
+    display: none;
+    animation: fadeUp 0.4s ease;
+  }
+  .results-card.visible { display: block; }
+  .results-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .municipality-name {
+    font-size: 13px;
+    color: var(--accent2);
+    font-family: 'Space Mono', monospace;
+  }
+  .day-section { margin-bottom: 20px; }
+  .day-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .day-tag {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 20px;
+    letter-spacing: 1px;
+  }
+  .day-tag.today {
+    background: rgba(57, 211, 83, 0.15);
+    color: var(--accent);
+    border: 1px solid rgba(57, 211, 83, 0.3);
+  }
+  .day-tag.tomorrow {
+    background: rgba(88, 166, 255, 0.15);
+    color: var(--accent2);
+    border: 1px solid rgba(88, 166, 255, 0.3);
+  }
+  .day-tag.upcoming-tag {
+    background: rgba(255, 166, 87, 0.15);
+    color: var(--accent4);
+    border: 1px solid rgba(255, 166, 87, 0.3);
+  }
+  .day-date { font-size: 13px; color: var(--text-muted); }
+  .trash-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-left: 4px;
+  }
+  .trash-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 14px;
+  }
+  .trash-icon { font-size: 18px; }
+  .no-trash {
+    color: var(--text-muted);
+    font-size: 14px;
+    padding: 8px 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .divider { height: 1px; background: var(--border); margin: 20px 0; }
+  .section-heading {
+    font-size: 12px;
+    font-family: 'Space Mono', monospace;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin: 24px 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-heading::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+  .upcoming-block {
+    background: rgba(255, 166, 87, 0.05);
+    border: 1px solid rgba(255, 166, 87, 0.2);
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin-bottom: 10px;
+  }
+  .upcoming-block .day-label { margin-bottom: 10px; }
+  .disclaimer {
+    font-size: 11px;
+    color: var(--text-dim);
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin-top: 20px;
+    line-height: 1.6;
+  }
+  .disclaimer a { color: var(--accent2); text-decoration: none; }
+  .error-card {
+    background: rgba(247, 129, 102, 0.07);
+    border: 1px solid rgba(247, 129, 102, 0.3);
+    border-radius: 16px;
+    padding: 24px 28px;
+    display: none;
+  }
+  .error-card.visible { display: block; animation: fadeUp 0.4s ease; }
+  .error-title {
+    font-weight: 700;
+    color: var(--accent3);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .error-msg { font-size: 14px; color: var(--text-muted); line-height: 1.6; }
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .raw-toggle {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-size: 11px;
+    cursor: pointer;
+    font-family: 'Space Mono', monospace;
+    transition: all 0.2s;
+    margin-top: 16px;
+  }
+  .raw-toggle:hover { border-color: var(--text-muted); color: var(--text); }
+  .raw-content {
+    display: none;
+    margin-top: 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.7;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: 'Space Mono', monospace;
+    max-height: 300px;
+    overflow-y: auto;
+  }
+  .raw-content.visible { display: block; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div class="header-badge">🗑️ GOMI CHECKER</div>
+    <h1>ゴミ出し<br>チェッカー</h1>
+    <p class="subtitle">住所を入力すると、今日・明日のゴミ収集情報と次回予定をお知らせします</p>
+  </div>
+
+  <div class="date-display">
+    <div class="date-pill">今日 <span id="today-date"></span></div>
+    <div class="date-pill">明日 <span id="tomorrow-date"></span></div>
+  </div>
+
+  <div class="search-card">
+    <div class="input-group">
+      <label>住所を入力</label>
+      <input type="text" id="address-input" placeholder="例: 東京都調布市布田1丁目" autocomplete="off" />
+    </div>
+    <button class="search-btn" id="search-btn" onclick="searchGomi()">
+      <span>🔍</span>
+      <span>ゴミ収集情報を調べる</span>
+    </button>
+  </div>
+
+  <div class="loading-card" id="loading-card">
+    <div class="spinner"></div>
+    <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 4px;">AIが自治体情報を検索中...</p>
+    <ul class="loading-steps">
+      <li id="step1"><span class="step-dot"></span>住所から自治体を特定</li>
+      <li id="step2"><span class="step-dot"></span>自治体HPを検索</li>
+      <li id="step3"><span class="step-dot"></span>ゴミ収集カレンダーを解析</li>
+      <li id="step4"><span class="step-dot"></span>次回収集日を特定</li>
+    </ul>
+  </div>
+
+  <div class="results-card" id="results-card">
+    <div class="results-header">
+      <strong style="font-size: 16px;">収集スケジュール</strong>
+      <span class="municipality-name" id="municipality-name"></span>
+    </div>
+
+    <div class="day-section">
+      <div class="day-label">
+        <span class="day-tag today">TODAY</span>
+        <span class="day-date" id="today-label"></span>
+      </div>
+      <div class="trash-items" id="today-trash"></div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="day-section">
+      <div class="day-label">
+        <span class="day-tag tomorrow">TOMORROW</span>
+        <span class="day-date" id="tomorrow-label"></span>
+      </div>
+      <div class="trash-items" id="tomorrow-trash"></div>
+    </div>
+
+    <div id="upcoming-section" style="display:none;">
+      <div class="section-heading">📅 次回以降の収集予定</div>
+      <div id="upcoming-list"></div>
+    </div>
+
+    <div class="disclaimer" id="disclaimer-text"></div>
+
+    <button class="raw-toggle" onclick="toggleRaw()">詳細な回答を表示</button>
+    <div class="raw-content" id="raw-content"></div>
+  </div>
+
+  <div class="error-card" id="error-card">
+    <div class="error-title">⚠ エラー</div>
+    <p class="error-msg" id="error-msg"></p>
+  </div>
+
+</div>
+
+<script>
+const now = new Date();
+const tomorrow = new Date(now);
+tomorrow.setDate(tomorrow.getDate() + 1);
+
+const DAYS = ['日', '月', '火', '水', '木', '金', '土'];
+const fmt = (d) => d.getMonth()+1 + '月' + d.getDate() + '日（' + DAYS[d.getDay()] + '）';
+
+document.getElementById('today-date').textContent = fmt(now);
+document.getElementById('tomorrow-date').textContent = fmt(tomorrow);
+document.getElementById('today-label').textContent = fmt(now);
+document.getElementById('tomorrow-label').textContent = fmt(tomorrow);
+
+document.getElementById('address-input').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') searchGomi();
+});
+
+const TRASH_ICONS = {
+  '燃えるゴミ': '🔥', '可燃ゴミ': '🔥', '可燃': '🔥', '燃やすゴミ': '🔥', '燃やせるゴミ': '🔥',
+  '燃えないゴミ': '🪨', '不燃ゴミ': '🪨', '不燃': '🪨', '燃やせないゴミ': '🪨',
+  '資源': '♻️', '資源ゴミ': '♻️', 'リサイクル': '♻️', '缶': '🥫', 'びん': '🍶', 'ビン': '🍶',
+  'ペット': '🧴', 'ペットボトル': '🧴', '段ボール': '📦', 'ダンボール': '📦',
+  '紙': '📄', '新聞': '📰', 'プラスチック': '🛢️', 'プラ': '🛢️',
+  '粗大': '🛋️', '粗大ゴミ': '🛋️', '草': '🌿', '落ち葉': '🍂', '剪定枝': '🌿',
+};
+
+function getIcon(name) {
+  for (var k in TRASH_ICONS) {
+    if (name.indexOf(k) !== -1) return TRASH_ICONS[k];
+  }
+  return '🗑️';
+}
+
+function toggleRaw() {
+  var el = document.getElementById('raw-content');
+  var btn = document.querySelector('.raw-toggle');
+  el.classList.toggle('visible');
+  btn.textContent = el.classList.contains('visible') ? '詳細な回答を隠す' : '詳細な回答を表示';
+}
+
+function setStep(n) {
+  for (var i = 1; i <= 4; i++) {
+    var el = document.getElementById('step' + i);
+    el.classList.remove('active', 'done');
+    if (i < n) el.classList.add('done');
+    if (i === n) el.classList.add('active');
+  }
+}
+
+function renderTrashItems(container, types, notes) {
+  container.innerHTML = '';
+  if (types && types.length > 0) {
+    types.forEach(function(t) {
+      var div = document.createElement('div');
+      div.className = 'trash-item';
+      div.innerHTML = '<span class="trash-icon">' + getIcon(t) + '</span><span>' + t + '</span>';
+      container.appendChild(div);
+    });
+    if (notes) {
+      var note = document.createElement('div');
+      note.style.cssText = 'width:100%; font-size:12px; color:var(--text-dim); margin-top:4px;';
+      note.textContent = '※ ' + notes;
+      container.appendChild(note);
+    }
+    return true;
+  }
+  return false;
+}
+
+async function searchGomi() {
+  var address = document.getElementById('address-input').value.trim();
+  if (!address) {
+    document.getElementById('address-input').focus();
+    return;
+  }
+
+  document.getElementById('results-card').classList.remove('visible');
+  document.getElementById('error-card').classList.remove('visible');
+  document.getElementById('loading-card').classList.add('visible');
+  document.getElementById('search-btn').disabled = true;
+
+  setStep(1);
+  setTimeout(function(){ setStep(2); }, 800);
+  setTimeout(function(){ setStep(3); }, 2200);
+  setTimeout(function(){ setStep(4); }, 4200);
+
+  var todayStr = now.getFullYear() + '年' + (now.getMonth()+1) + '月' + now.getDate() + '日（' + DAYS[now.getDay()] + '曜日）';
+  var tomorrowStr = tomorrow.getFullYear() + '年' + (tomorrow.getMonth()+1) + '月' + tomorrow.getDate() + '日（' + DAYS[tomorrow.getDay()] + '曜日）';
+
+  var prompt = 'あなたはゴミ収集情報の専門家です。以下の住所のゴミ収集情報を調べてください。\n\n'
+    + '住所: ' + address + '\n'
+    + '今日: ' + todayStr + '\n'
+    + '明日: ' + tomorrowStr + '\n\n'
+    + 'タスク:\n'
+    + '1. 住所から自治体（市区町村）を特定する\n'
+    + '2. その自治体の公式HPでゴミ収集スケジュールを検索する\n'
+    + '3. 今日と明日のゴミ収集の種類を特定する\n'
+    + '4. 今日・明日に収集がないゴミ種別について、次回の収集日と種別を特定する\n\n'
+    + '必ず以下のJSON形式のみで回答してください（```などのコードブロック記号は不要、前後に説明文不要）:\n'
+    + '{\n'
+    + '  "municipality": "自治体名（例: 東京都調布市）",\n'
+    + '  "source_url": "参照したURL",\n'
+    + '  "today": {\n'
+    + '    "date": "' + todayStr + '",\n'
+    + '    "types": ["収集されるゴミの種類"],\n'
+    + '    "notes": "備考（任意）"\n'
+    + '  },\n'
+    + '  "tomorrow": {\n'
+    + '    "date": "' + tomorrowStr + '",\n'
+    + '    "types": ["収集されるゴミの種類"],\n'
+    + '    "notes": "備考（任意）"\n'
+    + '  },\n'
+    + '  "upcoming": [\n'
+    + '    {\n'
+    + '      "date": "次回収集日（例: 3月7日（金））",\n'
+    + '      "types": ["収集されるゴミの種類"],\n'
+    + '      "notes": "備考（任意）"\n'
+    + '    }\n'
+    + '  ],\n'
+    + '  "disclaimer": "情報の正確性についての注意書き"\n'
+    + '}\n\n'
+    + 'upcomingのルール:\n'
+    + '- 今日・明日に収集がないゴミ種別について、次回いつ収集されるか日付ごとにまとめて記載する\n'
+    + '- 今日か明日に収集がある場合でも、その後に別のゴミ種別の収集予定があればupcomingに含める\n'
+    + '- 同じ日に複数種別がある場合は1エントリにまとめる（typesに複数入れる）\n'
+    + '- 日付順に並べ、今後14日以内の収集予定を対象とする\n'
+    + '- 今日・明日に全ての種別の収集がある場合はupcomingは空配列でよい\n'
+    + '- 収集がない日はtypesを空配列にしnotesに理由を記載\n'
+    + '- 自治体のゴミ収集情報が見つからない場合はdisclaimerに記載';
+
+  try {
+    var response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 1500,
+        tools: [{ "type": "web_search_20250305", "name": "web_search" }],
+        messages: [{ role: "user", content: prompt }]
+      })
+    });
+
+    var data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error && data.error.message ? data.error.message : 'APIエラーが発生しました');
+    }
+
+    var textContent = data.content
+      .filter(function(c){ return c.type === 'text'; })
+      .map(function(c){ return c.text; })
+      .join('\n');
+
+    var parsed;
+    try {
+      var jsonMatch = textContent.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) throw new Error('JSON not found');
+      parsed = JSON.parse(jsonMatch[0]);
+    } catch(e) {
+      throw new Error('回答の解析に失敗しました。詳細: ' + textContent.substring(0, 200));
+    }
+
+    document.getElementById('loading-card').classList.remove('visible');
+    document.getElementById('results-card').classList.add('visible');
+    document.getElementById('municipality-name').textContent = parsed.municipality || address;
+
+    // Today
+    var todayTrash = document.getElementById('today-trash');
+    var todayHas = renderTrashItems(todayTrash, parsed.today && parsed.today.types, parsed.today && parsed.today.notes);
+    if (!todayHas) {
+      var noMsg = parsed.today && parsed.today.notes ? ' ― ' + parsed.today.notes : '';
+      todayTrash.innerHTML = '<div class="no-trash">😴 本日のゴミ収集はありません' + noMsg + '</div>';
+    }
+
+    // Tomorrow
+    var tomorrowTrash = document.getElementById('tomorrow-trash');
+    var tomorrowHas = renderTrashItems(tomorrowTrash, parsed.tomorrow && parsed.tomorrow.types, parsed.tomorrow && parsed.tomorrow.notes);
+    if (!tomorrowHas) {
+      var noMsg2 = parsed.tomorrow && parsed.tomorrow.notes ? ' ― ' + parsed.tomorrow.notes : '';
+      tomorrowTrash.innerHTML = '<div class="no-trash">😴 明日のゴミ収集はありません' + noMsg2 + '</div>';
+    }
+
+    // Upcoming
+    var upcomingSection = document.getElementById('upcoming-section');
+    var upcomingList = document.getElementById('upcoming-list');
+    upcomingList.innerHTML = '';
+
+    if (parsed.upcoming && parsed.upcoming.length > 0) {
+      upcomingSection.style.display = 'block';
+      parsed.upcoming.forEach(function(item) {
+        var block = document.createElement('div');
+        block.className = 'upcoming-block';
+
+        var labelDiv = document.createElement('div');
+        labelDiv.className = 'day-label';
+        labelDiv.innerHTML = '<span class="day-tag upcoming-tag">NEXT</span><span class="day-date">' + (item.date || '') + '</span>';
+        block.appendChild(labelDiv);
+
+        var itemsDiv = document.createElement('div');
+        itemsDiv.className = 'trash-items';
+
+        if (item.types && item.types.length > 0) {
+          item.types.forEach(function(t) {
+            var div = document.createElement('div');
+            div.className = 'trash-item';
+            div.innerHTML = '<span class="trash-icon">' + getIcon(t) + '</span><span>' + t + '</span>';
+            itemsDiv.appendChild(div);
+          });
+        } else {
+          itemsDiv.innerHTML = '<div class="no-trash" style="font-size:13px;">収集なし</div>';
+        }
+
+        if (item.notes) {
+          var note = document.createElement('div');
+          note.style.cssText = 'width:100%; font-size:12px; color:var(--text-dim); margin-top:4px;';
+          note.textContent = '※ ' + item.notes;
+          itemsDiv.appendChild(note);
+        }
+
+        block.appendChild(itemsDiv);
+        upcomingList.appendChild(block);
+      });
+    } else {
+      upcomingSection.style.display = 'none';
+    }
+
+    // Disclaimer
+    var disclaimerHtml = parsed.disclaimer || '';
+    if (parsed.source_url) {
+      disclaimerHtml += '<br>📎 参照: <a href="' + parsed.source_url + '" target="_blank" rel="noopener">' + parsed.source_url + '</a>';
+    }
+    document.getElementById('disclaimer-text').innerHTML = '⚠️ ' + disclaimerHtml;
+    document.getElementById('raw-content').textContent = textContent;
+
+  } catch(err) {
+    document.getElementById('loading-card').classList.remove('visible');
+    document.getElementById('error-card').classList.add('visible');
+    document.getElementById('error-msg').textContent = err.message;
+  }
+
+  document.getElementById('search-btn').disabled = false;
+}
+</script>
+</body>
+</html>
